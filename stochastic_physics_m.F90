@@ -26,7 +26,7 @@ subroutine init_stochastic_physics(domain, levs, blksz, dtp, sppt_amp, &
          xlon, xlat, zk, mpicomm, mpiroot, iret) 
 !\callgraph
 !use stochy_internal_state_moa
-use stochy_data_mod, only : init_stochdata,gg_lats,gg_lons,nsppt, &
+use stochy_data_mod, only : init_stochdata_mpas,gg_lats,gg_lons,nsppt, &
                             rad2deg,INTTYP,wlon,rnlat,gis_stochy, &
                             vfact_sppt,sl
 use stochy_namelist_def
@@ -81,7 +81,7 @@ enddo
 
 ! replace
 INTTYP=0 ! bilinear interpolation
-call init_stochdata(domain,mype,levs,dtp,iret)
+call init_stochdata_mpas(domain,mype,levs,dtp,iret)
 
 #ifdef STOCH_PHYS_DIAG
 if (is_rootpe()) then

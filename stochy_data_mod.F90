@@ -29,6 +29,9 @@ module stochy_data_mod
  implicit none
  private
  public :: init_stochdata,init_stochdata_ocn,stoch_restfile
+#ifdef MPAS
+ public :: init_stochdata_mpas
+#endif
 
  type(random_pattern), public, save, allocatable, dimension(:) :: &
        rpattern_sppt,rpattern_shum,rpattern_skeb, rpattern_sfc,rpattern_epbl1,rpattern_epbl2,&
@@ -61,23 +64,39 @@ module stochy_data_mod
 !!pattern genertors are needed.
 !>@details it reads the nam_stochy namelist and allocates necessary arrays
 #ifdef MPAS
- subroutine init_stochdata(domain,mype,nlevs,delt,iret)
-#else
- subroutine init_stochdata(nlevs,delt,input_nml_file,fn_nml,nlunit,iret)
+ subroutine init_stochdata_mpas(domain,mype,nlevs,delt,iret)
+   implicit none
+   type(domain_type),intent(inout):: domain
+   integer, intent(in) :: mype,nlevs
+   real(kind=kind_phys), intent(in) :: delt
+   integer, intent(out) :: iret
+   iret=0
+   call get_nml_rec (domain,mype,real(delt),iret)
+   if (iret/=0) return
+   call init_stochdata_common(nlevs,delt,iret)
+ end subroutine init_stochdata_mpas
 #endif
+
+ subroutine init_stochdata(nlevs,delt,input_nml_file,fn_nml,nlunit,iret)
+   implicit none
+   integer, intent(in) :: nlunit,nlevs
+   character(len=*),  intent(in) :: input_nml_file(:)
+   character(len=64), intent(in) :: fn_nml
+   real(kind=kind_phys), intent(in) :: delt
+   integer, intent(out) :: iret
+   iret=0
+   call compns_stochy (mype,size(input_nml_file,1),input_nml_file(:),fn_nml,nlunit,real(delt,kind=kind_phys),iret)
+   if (iret/=0) return
+   call init_stochdata_common(nlevs,delt,iret)
+ end subroutine init_stochdata
+
+ subroutine init_stochdata_common(nlevs,delt,iret)
 !\callgraph
 
 ! initialize random patterns.
    use netcdf
    implicit none
-#ifdef MPAS
-   type(domain_type),intent(inout):: domain
-   integer, intent(in) :: mype,nlevs
-#else
-   integer, intent(in) :: nlunit,nlevs
-   character(len=*),  intent(in) :: input_nml_file(:)
-   character(len=64), intent(in) :: fn_nml
-#endif
+   integer, intent(in) :: nlevs
    real(kind=kind_phys), intent(in) :: delt
    integer, intent(out) :: iret
    real(kind=kind_dbl_prec) :: ones(6)
@@ -95,13 +114,6 @@ module stochy_data_mod
    levs=nlevs
 
    iret=0
-! read in namelist
-
-#ifdef MPAS
-   call get_nml_rec (domain,mype,real(delt),iret)
-#else
-   call compns_stochy (mype,size(input_nml_file,1),input_nml_file(:),fn_nml,nlunit,real(delt,kind=kind_phys),iret)
-#endif
 
    if (iret/=0) return  ! need to make sure that non-zero irets are being trapped.
    if ( (.NOT. do_sppt) .AND. (.NOT. do_shum) .AND. (.NOT. do_skeb)  .AND. (lndp_type==0) .AND. (.NOT. do_spp)) return
@@ -520,15 +532,12 @@ module stochy_data_mod
 
    if (is_rootpe() .and. stochini) CLOSE(stochlun)
    deallocate(noise_e,noise_o)
- end subroutine init_stochdata
+ end subroutine init_stochdata_common
 
  subroutine init_stochdata_ocn(nlevs,delt,iret,on_mpi_master)
 
  use netcdf
  use compns_stochy_mod, only : compns_stochy_ocn
-#ifndef MPAS
- use mpp_domains_mod,     only: mpp_broadcast_domain,MPP_DOMAIN_TIME,mpp_domains_init ,mpp_domains_set_stack_size
-#endif
 ! initialize random patterns.  A spinup period of spinup_efolds times the
 ! temporal time scale is run for each pattern.
    integer, intent(in) :: nlevs

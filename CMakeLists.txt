@@ -27,10 +27,7 @@ endif()
 list(APPEND _stoch_phys_srcs
   kinddef.F90
   mpi_wrapper.F90
-  halo_exchange.fv3.F90
-  plumes.F90
   mersenne_twister.F90
-  random_numbers.F90
   stochy_namelist_def.F90
   compns_stochy.F90
   stochy_internal_state_mod.F90
@@ -39,25 +36,6 @@ list(APPEND _stoch_phys_srcs
   stochy_patterngenerator.F90
   stochy_data_mod.F90
   get_stochy_pattern.F90
-  cellular_automata_global.F90
-  cellular_automata_sgs.F90
-  update_ca.F90
-  lndp_apply_perts.F90
-)
-list(APPEND _mpas_stoch_phys_srcs
-  kinddef.F90
-  mpi_wrapper.F90
-  stochy_internal_state_mod.F90
-  stochy_namelist_def.F90
-  spectral_transforms.F90
-  mersenne_twister.F90
-  stochy_patterngenerator.F90
-  compns_stochy.F90
-  stochy_nml_rec.F90
-  stochy_data_mod.F90
-  get_stochy_pattern.F90
-  stochastic_physics_m.F90
-  mpas_stochastic_physics.F90
 )
 
 if (MPAS)
@@ -68,7 +46,12 @@ if (FV3)
 endif()
 
 if(PROJECT_NAME STREQUAL "ufs" AND MPAS)
-  add_library(stochastic_physics ${_mpas_stoch_phys_srcs})
+  list(APPEND _stoch_phys_srcs
+    stochy_nml_rec.F90
+    stochastic_physics_m.F90
+    mpas_stochastic_physics.F90
+  )
+  add_library(stochastic_physics ${_stoch_phys_srcs})
   add_dependencies(stochastic_physics framework )
   target_compile_definitions(stochastic_physics PRIVATE MPAS MPAS_USE_MPI_F08)
   # needed to find mpas_kind_types.mod
@@ -79,6 +62,15 @@ if(PROJECT_NAME STREQUAL "ufs" AND MPAS)
     ESMF::ESMF
   )
 else()
+  list(APPEND _stoch_phys_srcs
+    halo_exchange.fv3.F90
+    plumes.F90
+    random_numbers.F90
+    cellular_automata_global.F90
+    cellular_automata_sgs.F90
+    update_ca.F90
+    lndp_apply_perts.F90
+  )
   add_library(stochastic_physics ${_stoch_phys_srcs})
 endif()
 add_dependencies(stochastic_physics fms)
@@ -98,12 +90,6 @@ if(OPENMP)
   target_link_libraries(stochastic_physics PRIVATE OpenMP::OpenMP_Fortran)
 endif()
 
-if (MPAS)
-  add_definitions(-DMPAS)
-endif()
-if (FV3)
-  add_definitions(-DFV3)
-endif()
 ###############################################################################
 ### Install
 ###############################################################################
